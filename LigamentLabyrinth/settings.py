@@ -3,7 +3,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import Tuple, Dict
+from typing import Tuple, Dict, Optional, Any
 
 def get_config_path():
     """
@@ -199,6 +199,11 @@ class GameSettings:
     audio: AudioSettings = AudioSettings()
     
     show_fps: bool = USER_CONFIG.get('display', {}).get('show_fps', True)
+    region_effects: Dict[int, Optional[Dict[str, Any]]] = field(default_factory=lambda: {
+        0: None,
+        1: {'color': (60, 0, 80), 'alpha': 60},
+        2: {'color': (0, 40, 80), 'alpha': 50},
+        3: {'color': (40, 10, 0), 'alpha': 40},
+    })
 
-# Global settings instance
 settings = GameSettings()

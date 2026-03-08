@@ -9,8 +9,14 @@ class Map:
     The map is stored as a 2D grid where values > 0 represent wall types.
     """
     
-    def __init__(self, grid: List[List[int]], player_start: Tuple[float, float], 
-                 floor_grid: List[List[int]] = None, ceiling_grid: List[List[int]] = None) -> None:
+    def __init__(
+        self,
+        grid: List[List[int]],
+        player_start: Tuple[float, float],
+        floor_grid: List[List[int]] = None,
+        ceiling_grid: List[List[int]] = None,
+        region_grid: List[List[int]] = None
+    ) -> None:
         """Initialize the map with grid data and player start position.
 
         Args:
@@ -18,6 +24,7 @@ class Map:
             player_start: (x, y) coordinates for player spawn.
             floor_grid: Optional 2D list for floor textures.
             ceiling_grid: Optional 2D list for ceiling textures.
+            region_grid: Optional 2D list indicating region IDs per tile.
         """
         self.grid = grid
         self.width = len(grid[0])
@@ -31,9 +38,12 @@ class Map:
             floor_grid = [[0] * self.width for _ in range(self.height)]
         if ceiling_grid is None:
             ceiling_grid = [[0] * self.width for _ in range(self.height)]
+        if region_grid is None:
+            region_grid = [[0] * self.width for _ in range(self.height)]
             
         self.floor_grid_array = np.array(floor_grid, dtype=np.int32)
         self.ceiling_grid_array = np.array(ceiling_grid, dtype=np.int32)
+        self.region_grid_array = np.array(region_grid, dtype=np.int32)
 
     def is_wall(self, x: float, y: float) -> bool:
         """Check if the given world coordinates are occupied by a wall.
@@ -51,6 +61,21 @@ class Map:
         if map_x < 0 or map_x >= self.width or map_y < 0 or map_y >= self.height:
             return True
         return self.grid[map_y][map_x] > 0
+
+    def get_region(self, x: float, y: float) -> int:
+        """Return region id for given world coordinates.
+
+        Args:
+            x: World X coordinate.
+            y: World Y coordinate.
+
+        Returns:
+            Region id (int). Out-of-bounds returns 0.
+        """
+        map_x, map_y = int(x), int(y)
+        if map_x < 0 or map_x >= self.width or map_y < 0 or map_y >= self.height:
+            return 0
+        return int(self.region_grid_array[map_y, map_x])
 
     @staticmethod
     def load_from_file(filename: str) -> Tuple['Map', List[dict], List[dict]]:
@@ -98,11 +123,12 @@ class Map:
                     while len(row) < max_width:
                         row.append(1)
 
-            # Load extra textures
+            # Load extra textures and region map
             f_grid = Map._load_texture_map(filename.replace('.txt', '_floor.txt'), max_width, len(grid))
             c_grid = Map._load_texture_map(filename.replace('.txt', '_ceiling.txt'), max_width, len(grid))
+            r_grid = Map._load_texture_map(filename.replace('.txt', '_regions.txt'), max_width, len(grid))
             
-            game_map = Map(grid, player_start, floor_grid=f_grid, ceiling_grid=c_grid)
+            game_map = Map(grid, player_start, floor_grid=f_grid, ceiling_grid=c_grid, region_grid=r_grid)
             return game_map, found_monsters, found_collectibles
 
         except FileNotFoundError:
@@ -111,7 +137,7 @@ class Map:
 
     @staticmethod
     def _load_texture_map(filename: str, w: int, h: int) -> List[List[int]]:
-        """Helper to load auxiliary texture maps (floor/ceiling).
+        """Helper to load auxiliary texture maps (floor/ceiling/region).
 
         Args:
             filename: Path to the texture map file.
@@ -127,6 +153,16 @@ class Map:
                 for line in f:
                     row = [int(c) for c in line.strip() if c.isdigit()]
                     if row: grid.append(row)
-            return grid
+            # Pad to requested size if necessary
+            if grid:
+                max_width = max(len(row) for row in grid)
+                for row in grid:
+                    while len(row) < w:
+                        row.append(0)
+                while len(grid) < h:
+                    grid.append([0] * w)
+                return grid
+            else:
+                return [[0] * w for _ in range(h)]
         except FileNotFoundError:
             return [[0] * w for _ in range(h)]
